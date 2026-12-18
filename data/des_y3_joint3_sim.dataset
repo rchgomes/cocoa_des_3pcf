@@ -5,6 +5,8 @@
 # Priors differ from the published analysis by design: 10^9 A_s sampled uniformly (sigma8 derived), mnu = 0.06 fixed.
 # scripts/make_synthetic_datavectors.py writes the synthetic data vector from the model;
 # scripts/convert_desy3_fits.py writes the other data/ inputs named here from the released FITS files.
+# lensing_counterterm_file is read only with lensing_counterterms: true in the yaml;
+# scripts/make_lensing_counterterms.py writes it (cutoff 1 h/Mpc; 51 of the 80 Map3 rows kept).
 
 data_file = des_y3_nla_synthetic.datavector
 mask_file =
@@ -19,3 +21,4 @@ map3_radii_arcmin = 7.0 14.0 25.0 40.0
 nz_source_file = des_y3_source.nz
 nz_source_bin_width = 0.01
 cov_file = des_y3_joint.cov
+lensing_counterterm_file = des_y3_lensing_counterterms.json

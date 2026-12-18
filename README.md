@@ -13,13 +13,17 @@
 7. [Rerunning the published DES Y3 analysis](#published_rerun)
 8. [Baryonic feedback](#feedback)
 9. [Intrinsic alignments: NLA, TATT and velocity shear](#intrinsic_alignments)
-10. [Running Fisher](#fisher)
-11. [Unit tests](#unit_tests)
-12. [Computing covariances](#computing_covariances)
-13. [Generating and measuring the covariance maps](#covariance_maps)
-14. [Exploring notebooks](#notebooks)
-15. [Acknowledgements](#acknowledgements)
-16. [Appendix](#appendix)
+10. [Lensing counterterms for the Map3 rows](#lensing_counterterms)
+    1. [Running with and without the counterterms](#lensing_counterterms_running)
+    2. [Sampling the amplitudes](#lensing_counterterms_sampling)
+    3. [Writing a counterterm file](#lensing_counterterms_file)
+11. [Running Fisher](#fisher)
+12. [Unit tests](#unit_tests)
+13. [Computing covariances](#computing_covariances)
+14. [Generating and measuring the covariance maps](#covariance_maps)
+15. [Exploring notebooks](#notebooks)
+16. [Acknowledgements](#acknowledgements)
+17. [Appendix](#appendix)
     1. [FAQ: Where are the input and output files?](#files)
     2. [FAQ: What do "fixed Gaussian" and "Percival" mean?](#percival)
     3. [FAQ: What does optional compression change?](#compression)
@@ -690,6 +694,119 @@ rule is the `integration_accuracy` one of the other shear terms. The
 [validation record](tests/VALIDATION.md#velocity_shear) holds the
 measured agreement with FAST-PT and with an independent projection, the
 convergence of these settings, the run time and a Fisher forecast.
+
+# Lensing counterterms for the Map3 rows <a name="lensing_counterterms"></a>
+
+Map3 at small aperture radii receives a large contribution from nearby
+lenses, where the measured angles correspond to wavenumbers the matter
+bispectrum model does not describe well. The lensing-counterterm option
+(the third-order form of the method of
+[DeRose & Chen](https://arxiv.org/abs/2510.18981)) trusts the bispectrum
+only on triangles with every side at or below a cutoff $`\Lambda`$. Each
+Map3 row becomes
+
+```math
+\text{IR row}+\sum_{k=1}^{6}c_k\,A^3(-1)^{n_k}e_{n_k}(m_a,m_b,m_c)\,T_k .
+```
+
+- The IR row integrates the bispectrum over the triangles below the
+  cutoff, through the same bispectrum, three-point function and Map3
+  transform as the standard rows.
+- $`T_k`$ are six fixed templates of the part above the cutoff, pushed
+  through the same transform. $`A`$ and the mean inverse source distances
+  $`m_a`$ follow the cosmology and the photo-z shifts of each point.
+- $`c_k`$ are the nuisance amplitudes `DES_LCT_1` to `DES_LCT_6`; 1 is
+  the prediction of the gravity-only bispectrum.
+
+The xi rows do not change. The
+[study page](tests/studies/lensing_counterterms_validation.md) gives the
+equations, the accuracy of the templates, a comparison with a
+separately written prototype and the limits of the option.
+
+## Running with and without the counterterms <a name="lensing_counterterms_running"></a>
+
+Cases 2, 3 and 4 carry the option in their likelihood block, off by
+default.
+
+**Step :one:**: without the counterterms, run the example as shipped
+(`lensing_counterterms: false`).
+
+**Step :two:**: with the counterterms, set
+
+```yaml
+    lensing_counterterms: true
+```
+
+in the likelihood block of the same YAML (the EVALUATE file, or the
+EMUL2 MCMC file the Nautilus launcher also reads). Nothing else changes.
+
+With the option on, the likelihood reads the file named by the
+`.dataset` key `lensing_counterterm_file`. That file fixes the cutoff,
+holds the templates and cuts the Map3 rows the templates do not describe.
+
+| Setting | Shipped value | Where |
+|---|---|---|
+| Cutoff $`\Lambda`$ | 1 h/Mpc | [data/des_y3_lensing_counterterms.json](data/des_y3_lensing_counterterms.json) |
+| Largest lens distance $`\chi_*`$ of the templates | 600 Mpc/h | the same file |
+| Map3 rows kept | 51 of 80 (none at 7 arcmin) | the same file (`row_mask`) |
+| Row tolerance | templates within 5 percent of the row | the same file (`metadata`) |
+| Prior on each amplitude | Gaussian, mean 1, width 0.4, marginalized analytically | `lensing_counterterm_prior_width` |
+
+At the fiducial point of case 3 the two models differ by
+$`\chi^2=0.14`$ on the kept rows, and one new cosmology takes 20.3
+seconds with the option against 17.5 without, on four threads
+([record](tests/studies/results/lensing_counterterms_switch.json)).
+
+> [!Warning]
+> The option is refused together with a baryonic feedback option. With
+> `mock_count > 0` in the `.dataset` (cases 1, 5 and 6) the analytic
+> marginalization is refused, and those datasets name no counterterm
+> file. The alignment terms have no template above the cutoff; the study
+> page's [limits](tests/studies/lensing_counterterms_validation.md#limits)
+> quantify this.
+
+## Sampling the amplitudes <a name="lensing_counterterms_sampling"></a>
+
+By default the six amplitudes stay at 1 and their Gaussian prior is
+marginalized analytically: the covariance of the Map3 rows gains
+$`\sigma^2\sum_k t_k t_k^{\mathsf T}`$, with $`t_k`$ the template rows at
+the fiducial point of the file. To sample them instead:
+
+**Step :one:**: set `lensing_counterterm_prior_width: 0.0` in the
+likelihood block.
+
+**Step :two:**: in the `params` block, replace each fixed line
+`DES_LCT_k: 1.0` with a prior block like the commented one below them.
+
+**Step :three:**: in an EVALUATE YAML, uncomment the `DES_LCT` lines of
+`sampler.evaluate.override`.
+
+Use one of the two, never both: a sampled prior together with a nonzero
+width applies the prior twice. The likelihood stops a run that moves an
+amplitude away from 1 while the width is nonzero.
+
+## Writing a counterterm file <a name="lensing_counterterms_file"></a>
+
+[scripts/make_lensing_counterterms.py](scripts/make_lensing_counterterms.py)
+writes the file for the dataset of an example at the example's fiducial
+point. It prints the share of each radius above the cutoff, the template
+error and the rows it keeps.
+
+```bash
+python projects/des_3pcf/scripts/make_lensing_counterterms.py \
+    --example EXAMPLE_EVALUATE3.yaml \
+    --cutoff 1.0 \
+    --chi-star 600.0 \
+    --tolerance 0.05 \
+    --output chains/des_y3_lensing_counterterms_test.json
+```
+
+To use the new file, copy it to `data/` and name it with
+`lensing_counterterm_file` in the `.dataset`. Rerun the script after a
+change of the Map3 rows, the transform settings of
+[joint_shear.yaml](likelihood/joint_shear.yaml), the source $`n(z)`$ or
+the theory blocks: the likelihood refuses a file written for other rows
+or another transform.
 
 # Running Fisher <a name="fisher"></a>
 

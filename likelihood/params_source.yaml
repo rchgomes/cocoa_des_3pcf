@@ -111,6 +111,30 @@
   DES_CT_1:
     value: 0.0
     latex: c_\mathrm{t-IA,DES}
+  # Lensing-counterterm amplitudes of the Map3 rows, read only with
+  # lensing_counterterms: true. Each multiplies one template of the part of
+  # Map3 above the wavenumber cutoff; 1 is the prediction of the gravity-only
+  # bispectrum. Fixed to 1 by default: the likelihood then marginalizes them
+  # analytically (lensing_counterterm_prior_width). To sample them instead,
+  # set that width to 0 and replace these entries with priors.
+  DES_LCT_1:
+    value: 1.0
+    latex: c_\mathrm{LCT,DES}^1
+  DES_LCT_2:
+    value: 1.0
+    latex: c_\mathrm{LCT,DES}^2
+  DES_LCT_3:
+    value: 1.0
+    latex: c_\mathrm{LCT,DES}^3
+  DES_LCT_4:
+    value: 1.0
+    latex: c_\mathrm{LCT,DES}^4
+  DES_LCT_5:
+    value: 1.0
+    latex: c_\mathrm{LCT,DES}^5
+  DES_LCT_6:
+    value: 1.0
+    latex: c_\mathrm{LCT,DES}^6
   # Shear calibration parameters
   DES_M1:
     prior:

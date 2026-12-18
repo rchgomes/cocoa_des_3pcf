@@ -1,0 +1,112 @@
+{
+ "part": "switch",
+ "dataset": "des_y3_joint3_sim.dataset",
+ "cutoff": 1.0,
+ "chi_star": 600.0,
+ "prior_width": 0.4,
+ "rows_total": 480,
+ "map3_rows": 80,
+ "map3_rows_kept": 51,
+ "threads": 4,
+ "seconds_per_point": {
+  "standard": 17.498730182647705,
+  "counterterms": 20.286288261413574
+ },
+ "loglike": {
+  "standard": 7124.05684568537,
+  "counterterms": 6507.06455806659
+ },
+ "standard_chi2_of_own_data": 1.0840757292731334e-05,
+ "xi_rows_max_relative_difference": 0.0,
+ "counterterms_minus_standard": {
+  "chi2_kept_rows": 0.1379810210395624,
+  "chi2_kept_rows_marginalized": 0.06597488777123436,
+  "max_abs_over_sigma_kept": 0.1489992997348946
+ },
+ "quadrature": {
+  "lensing_counterterm_dlnchi": 0.4,
+  "lensing_counterterm_dlnell": 0.06,
+  "lensing_counterterm_nmu": 64
+ },
+ "quadrature_convergence": {
+  "ir_max_change": 5.39548645730492e-05,
+  "uv_max_change": 0.00015835139609243084
+ },
+ "per_radius": [
+  {
+   "radius_arcmin": 7.000000000000001,
+   "rows_kept": 0
+  },
+  {
+   "radius_arcmin": 14.000000000000002,
+   "rows_kept": 13,
+   "counterterms_over_standard": [
+    0.9422811414546144,
+    0.9739015028765418,
+    1.0033002645233653
+   ],
+   "direct_integral_over_standard": [
+    0.9838133280694015,
+    0.9905840824480386,
+    1.0012551682694175
+   ],
+   "template_error_max": 0.03710593590805699,
+   "uv_alignment_share_max": 0.03506340337613248,
+   "uv_share_median": 0.4920177023716131
+  },
+  {
+   "radius_arcmin": 25.0,
+   "rows_kept": 19,
+   "counterterms_over_standard": [
+    0.9691776466649837,
+    0.9810666784207008,
+    0.9907021191153114
+   ],
+   "direct_integral_over_standard": [
+    0.9795550266289268,
+    0.9867094231384745,
+    0.9970114559497131
+   ],
+   "template_error_max": 0.011831894154066465,
+   "uv_alignment_share_max": 0.018160143239621555,
+   "uv_share_median": 0.33676392166555824
+  },
+  {
+   "radius_arcmin": 40.0,
+   "rows_kept": 19,
+   "counterterms_over_standard": [
+    0.9693067500249455,
+    0.9750401120648233,
+    0.9975498728208979
+   ],
+   "direct_integral_over_standard": [
+    0.9801344971631745,
+    0.9844004769216046,
+    0.9936501949401731
+   ],
+   "template_error_max": 0.014975896022940922,
+   "uv_alignment_share_max": 0.011051297707978048,
+   "uv_share_median": 0.22774324446667635
+  }
+ ],
+ "wrong_small_scales": [
+  {
+   "uv_scale": 0.5,
+   "chi2_standard": 2.3090068390462397,
+   "chi2_counterterms_marginalized": 0.3574980511133071,
+   "chi2_counterterms_free": 0.001718446472538066
+  },
+  {
+   "uv_scale": 0.8,
+   "chi2_standard": 0.36944109424739846,
+   "chi2_counterterms_marginalized": 0.07227461874116893,
+   "chi2_counterterms_free": 0.004399222969697526
+  },
+  {
+   "uv_scale": 1.2,
+   "chi2_standard": 0.3694410942473979,
+   "chi2_counterterms_marginalized": 0.10749009408907653,
+   "chi2_counterterms_free": 0.009898251681819487
+  }
+ ]
+}

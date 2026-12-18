@@ -15,6 +15,36 @@ external_baryon_response: false
 # the xi rows; every Map3 row must then be masked
 external_baryon_suppression: false
 
+# lensing counterterms of the Map3 rows
+# lensing_counterterms: false = the Map3 rows integrate the matter bispectrum at every
+# wavenumber. true = the rows trust the bispectrum only on triangles with every side at
+# or below a cutoff Lambda; six fixed templates times the amplitudes DES_LCT_1..6
+# describe the rest. The .dataset key lensing_counterterm_file names the templates
+# (scripts/make_lensing_counterterms.py writes them); that file also fixes Lambda and
+# cuts the Map3 rows the templates do not describe. Not available together with a
+# baryonic feedback option
+lensing_counterterms: false
+
+# lensing_counterterm_prior_width: width of the Gaussian prior, centered on 1, of each
+# amplitude DES_LCT_k, marginalized analytically: the covariance gains
+# width^2 t_k t_k^T per template row vector t_k and the amplitudes stay fixed at 1.
+# 0 = covariance unchanged; sample DES_LCT_1..6 with explicit priors instead (never
+# both, which would apply the prior twice). Read only with lensing_counterterms: true
+lensing_counterterm_prior_width: 0.4
+
+# lensing_counterterm_dlnchi: largest panel width in ln chi of the line-of-sight rule of
+# the cutoff integral (4 Gauss-Legendre nodes per panel). Smaller = more accurate, slower
+lensing_counterterm_dlnchi: 0.4
+
+# lensing_counterterm_dlnell: largest step in ln ell of the coarse multipole grid the
+# cutoff integral is computed on before cubic interpolation onto the transform's
+# multipole grid. Smaller = more accurate, slower
+lensing_counterterm_dlnell: 0.06
+
+# lensing_counterterm_nmu: twice the Gauss-Legendre nodes of each panel of the Legendre
+# integral over the angle between two multipole legs (even; must exceed 2 x map_lmax)
+lensing_counterterm_nmu: 64
+
 # theory route and run options
 # use_emulator: theory route: 0 = CAMB, 2 = emulators of P(k), H(z) and chi(z)
 # in place of CAMB (EMUL2)

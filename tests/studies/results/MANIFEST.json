@@ -3345,6 +3345,38 @@
    "source_study": "stretched_edge_conditioning.md",
    "original_path": "tests/studies/results/stretched_edge_conditioning.json",
    "holds": "Prepared and direct TATT residuals over GGG at six extreme shape knots, chart-coordinate roundoff and the one-ulp direct change, written by stretched_edge_conditioning.py."
+  },
+  {
+   "path": "lensing_counterterms_scan.json",
+   "sha256": "6bacde4074cb02f8189d3f30916405fd1eff6775d2d00712def2b577d75f756c",
+   "bytes": 16231,
+   "source_study": "lensing_counterterms_validation.md",
+   "original_path": "chains/lensing_counterterms_scan.json",
+   "holds": "Wide-range scan of the lensing-counterterm templates with the DES Y3 n(z): UV share, template error and first usable radius for three cutoffs, three template distance limits and three orders, on eight radii from 10 to 113 arcmin."
+  },
+  {
+   "path": "lensing_counterterms_prototype.json",
+   "sha256": "5496af8ad3293de72e28c02aed7cd3519c620b3c84c5c999ff9bbffb0e9407c3",
+   "bytes": 56736,
+   "source_study": "lensing_counterterms_validation.md",
+   "original_path": "chains/lensing_counterterms_prototype.json",
+   "holds": "Ratios of this project's kernel constants, full Map3, UV parts and counterterm sums to a separately written prototype of the method for the DES Y6 n(z); the first usable radii of both in its configuration; the prototype's sigma8, route and file checksums."
+  },
+  {
+   "path": "lensing_counterterms_switch.json",
+   "sha256": "41fabaf245fb79a7cd801831c5fc7da218821a72db43618fd8d80271d833c31b",
+   "bytes": 2821,
+   "source_study": "lensing_counterterms_validation.md",
+   "original_path": "chains/lensing_counterterms_switch.json",
+   "holds": "Case 3 with lensing_counterterms off and on at the fiducial point: row ratios, chi2 between the models, seconds per point, quadrature convergence, and the chi2 for data with a rescaled UV part."
+  },
+  {
+   "path": "lensing_counterterms_grid.json",
+   "sha256": "6e4f02e4f86b7dd52e179528e8d8ba8bb7994c073abba950574caeb311f4896a",
+   "bytes": 858,
+   "source_study": "lensing_counterterms_validation.md",
+   "original_path": "chains/lensing_counterterms_grid.json",
+   "holds": "Mean inverse source distance of the four DES Y3 bins at the case-3 fiducial point with the photo-z shifts at 0 and at -0.018, for the shipped source grid and for twice its nodes."
   }
  ]
 }

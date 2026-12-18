@@ -6,7 +6,8 @@
 4. [The native Gaussian and Percival densities](#density)
 5. [Baryonic feedback](#feedback)
 6. [Intrinsic alignments](#intrinsic_alignments)
-7. [Running an example](#running)
+7. [Lensing counterterms](#lensing_counterterms)
+8. [Running an example](#running)
 
 # Overview <a name="overview"></a>
 
@@ -72,6 +73,11 @@ Three keys select the likelihood density
     parameter_count:   n_p, the number of sampled parameters
     compression_file:  optional fixed compression matrix (an .npz file in
                        the format of compression.py)
+
+One optional key serves the [lensing counterterms](#lensing_counterterms):
+
+    lensing_counterterm_file:  templates, cutoff and Map3 row cut, read
+                               only with lensing_counterterms: true
 
 The Percival exponent $`m`$ depends on $`n_p`$, so `parameter_count`
 must equal the number of sampled parameters: it changes the shape of
@@ -176,6 +182,51 @@ The project README's
 [intrinsic-alignment section](../README.md#intrinsic_alignments) gives
 the steps that switch between NLA, TATT and TATT with velocity shear,
 and the limits of the term.
+
+# Lensing counterterms <a name="lensing_counterterms"></a>
+
+`lensing_counterterms: true` replaces the Map3 block of
+`internal_get_datavector`. The standard block calls
+`map_engine.aperture_vector`; the counterterm block adds three terms:
+
+| Term | Call | Follows the sampled point through |
+|---|---|---|
+| IR rows: triangles with every side at or below the cutoff | `ci.lensing_counterterm_cut_rows(part="ir")` | the bispectrum, the lensing and NLA kernels, the shear calibration |
+| Templates times amplitudes | `self.lct_amplitudes @ ci.lensing_counterterm_template_rows` | $`A`$, the mean inverse source distances, the shear calibration, `DES_LCT_1` to `DES_LCT_6` |
+| TATT terms beyond NLA, when one is nonzero | `map_engine.aperture_vector(component=2)` | the standard calculation, without a cut |
+
+`initialize` reads the file named by the `.dataset` key
+`lensing_counterterm_file` and does the rest once:
+
+- It compares the file's Map3 row labels and transform settings with
+  its own and refuses a file written for other rows or another
+  transform.
+- It removes the rows the file cuts from the chi2, together with the
+  rows of the dataset mask and before the compression labels are checked.
+- With `lensing_counterterm_prior_width` $`=\sigma>0`$ it adds
+  $`\sigma^2\sum_k t_k t_k^{\mathsf T}`$ to the Map3 block of the
+  covariance (`ci.lensing_counterterm_covariance`), with $`t_k`$ the
+  file's template rows at its fiducial point. The amplitudes then stay
+  fixed at 1 ([params_source.yaml](params_source.yaml)); a point with an
+  amplitude away from 1 stops the run.
+- It passes the cutoff, $`\chi_*`$, the quadrature sizes
+  `lensing_counterterm_dlnchi`, `lensing_counterterm_dlnell` and
+  `lensing_counterterm_nmu` of [joint_shear.yaml](joint_shear.yaml) and
+  the Legendre degree `map_lmax` to `ci.init_lensing_counterterms`, which
+  refuses a node count too small for that degree.
+
+The option is refused together with `external_baryon_response` or
+`external_baryon_suppression`, and a nonzero prior width is refused with
+`mock_count > 0`, where the density assumes a pure sample covariance.
+
+The native functions and their equations are in the block "Lensing
+counterterms for the Map3 rows" of
+[interface.cpp](../interface/interface.cpp);
+[scripts/make_lensing_counterterms.py](../scripts/make_lensing_counterterms.py)
+writes the file. The project README's
+[counterterm section](../README.md#lensing_counterterms) gives the
+steps, and [test_lensing_counterterms.py](../tests/test_lensing_counterterms.py)
+checks each function against integrals written in the test.
 
 # Running an example <a name="running"></a>
 

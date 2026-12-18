@@ -15,6 +15,18 @@ likelihood:
     # in place of CAMB (EMUL2)
     use_emulator: 2
 
+    # lensing counterterms of the Map3 rows (the run with the method: change false to true)
+    # lensing_counterterms: false = the Map3 rows integrate the matter bispectrum at every
+    # wavenumber; true = they trust it only on triangles with every side at or below the
+    # cutoff of the dataset's lensing_counterterm_file, and six templates times the
+    # amplitudes DES_LCT_1..6 describe the rest (the file also cuts the Map3 rows the
+    # templates do not describe)
+    lensing_counterterms: false
+    # lensing_counterterm_prior_width: width of the Gaussian prior, centered on 1, of each
+    # amplitude, marginalized analytically in the covariance (0 = off: sample DES_LCT_1..6
+    # with the commented block of the params section instead)
+    lensing_counterterm_prior_width: 0.4
+
 prior:
   emulator_omegabh2_cap: "lambda omegab, H0: 0.0 if omegab*(H0/100)**2 < 0.035 else -np.inf"
   # ns inside the training box of emulmps/npce_emul and w0wa_mead2020 (metadata.joblib)
@@ -202,6 +214,30 @@ params:
   #     scale: 0.5
   #   proposal: 0.5
   #   latex: c_\mathrm{t-IA,DES}
+  # Lensing-counterterm amplitudes of the Map3 rows, read only with
+  # lensing_counterterms: true (1.0 = the small-scale part the gravity-only
+  # bispectrum predicts). Fixed at 1, they are marginalized analytically with
+  # the prior width lensing_counterterm_prior_width. To sample them instead,
+  # set that width to 0 and replace each fixed line below with a block like the
+  # commented one; an EVALUATE yaml also needs the DES_LCT lines of
+  # sampler.evaluate.override uncommented.
+  DES_LCT_1: 1.0
+  DES_LCT_2: 1.0
+  DES_LCT_3: 1.0
+  DES_LCT_4: 1.0
+  DES_LCT_5: 1.0
+  DES_LCT_6: 1.0
+  # DES_LCT_1:
+  #   prior:
+  #     dist: norm
+  #     loc: 1.0
+  #     scale: 0.4
+  #   ref:
+  #     dist: norm
+  #     loc: 1.0
+  #     scale: 0.1
+  #   proposal: 0.1
+  #   latex: c_\mathrm{LCT,DES}^1
   # Shear calibration parameters
   DES_M1:
     prior:
