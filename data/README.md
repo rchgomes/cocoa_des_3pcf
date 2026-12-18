@@ -172,6 +172,18 @@ ignored `chains/` directory by the notebooks that explain them.
 | `chains/joint_feedback/` | Run [EXAMPLE_JOINT_FEEDBACK.ipynb](../EXAMPLE_JOINT_FEEDBACK.ipynb) |
 | `chains/EXAMPLE_EVALUATE3_fisher.npz` | Run the Fisher section of [EXAMPLE_EVALUATE3.ipynb](../EXAMPLE_EVALUATE3.ipynb) |
 
+One generated input is tracked in `data/`, because the datasets of
+cases 2, 3 and 4 name it:
+
+| Tracked file | How to create it |
+|---|---|
+| `des_y3_lensing_counterterms.json` | `python projects/des_3pcf/scripts/make_lensing_counterterms.py --example EXAMPLE_EVALUATE3.yaml --cutoff 1.0 --chi-star 600.0 --tolerance 0.05 --output data/des_y3_lensing_counterterms.json` |
+
+It holds the six [lensing-counterterm](../README.md#lensing_counterterms)
+templates of the Map3 rows, the cutoff, the row cut, the transform
+settings they were computed with, and the fiducial point. The likelihood
+reads it only with `lensing_counterterms: true`.
+
 The compression matrix is trained from the chosen derivatives using an
 independent teaching covariance; it is not the published compression.
 Generated calculations stay in `chains/`; stored reference values for

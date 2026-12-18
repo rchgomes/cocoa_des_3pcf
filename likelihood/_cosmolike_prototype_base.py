@@ -35,8 +35,18 @@ Terms used in this file:
                  redshift exponent), DES_A2_1, DES_A2_2 (tidal torquing),
                  DES_BTA_1 (density weighting) and DES_CT_1 (velocity shear,
                  in units of the tidal-alignment coefficient; fixed to 0
-                 unless a yaml changes it); likelihood/params_source.yaml
-                 gives their defaults.
+                 unless a yaml changes it), and the lensing-counterterm
+                 amplitudes DES_LCT_1..DES_LCT_6 (fixed to 1 unless a yaml
+                 changes them; read only with lensing_counterterms: true);
+                 likelihood/params_source.yaml gives their defaults.
+  lensing counterterms = an optional model of the Map3 rows that trusts
+                 the matter bispectrum only below a wavenumber cutoff
+                 Lambda. The rows are then the "IR" integral (triangles
+                 with every side at or below Lambda) plus six fixed
+                 templates for the remaining small-scale part, each
+                 multiplied by one amplitude DES_LCT_k. The comment block
+                 "Lensing counterterms for the Map3 rows" of
+                 interface/interface.cpp writes the equations.
 
 What happens at one sampled point (logp):
   get_datavector
@@ -46,7 +56,9 @@ What happens at one sampled point (logp):
                            plus the Python-side Map3 physics model
     -> ci.shear_power_rows (+ ci.velocity_shear_power_rows when DES_CT_1
        is nonzero) + ci.production.xi_from_power: the xi rows
-    -> map_engine.aperture_vector: the Map3 rows
+    -> map_engine.aperture_vector: the Map3 rows; with
+       lensing_counterterms: true, ci.lensing_counterterm_cut_rows (the
+       IR integral) + ci.lensing_counterterm_template_rows instead
   compute_logp: the native joint log-density of the full vector (the
                 Gaussian, or the Percival finite-simulation density when
                 the .dataset sets mock_count > 0)
@@ -62,6 +74,7 @@ import sys
 
 import numpy as np
 from cobaya.likelihoods.base_classes import DataSetLikelihood
+from cobaya.log import LoggedError
 from getdist import IniFile
 
 # PROJECT = projects/des_3pcf; CORE = the cosmolike core checkout. The two
@@ -164,6 +177,21 @@ class _cosmolike_prototype_base(DataSetLikelihood):
                          the xi rows (output wavenumbers, loop wavenumbers
                          and loop angles); checked in initialize, used
                          only when DES_CT_1 is nonzero
+      lensing_counterterms = False: the Map3 rows integrate the matter
+                         bispectrum at every wavenumber; True: the IR
+                         integral plus the counterterm templates of the
+                         .dataset key lensing_counterterm_file (written by
+                         scripts/make_lensing_counterterms.py), which also
+                         fixes the cutoff and cuts the rows the templates
+                         do not describe
+      lensing_counterterm_prior_width = width of the Gaussian prior, centered
+                         on 1, of every counterterm amplitude, marginalized
+                         analytically in the covariance; 0 leaves the
+                         covariance unchanged (sample DES_LCT_k instead)
+      lensing_counterterm_dlnchi, lensing_counterterm_dlnell,
+      lensing_counterterm_nmu = quadrature sizes of the IR integral
+                         (line-of-sight panels, coarse multipole grid and
+                         Legendre nodes; meanings in the yaml)
       external_baryon_response = False: gravity-only P and B; True: request
                          the paired baryonic responses R_P and R_B (the
                          ratios feedback/gravity-only of the power spectrum
@@ -265,6 +293,121 @@ class _cosmolike_prototype_base(DataSetLikelihood):
             if not np.all((0 == mask) | (1 == mask)):
                 raise ValueError("The mask must have one 0/1 value per data row.")
             indices = np.flatnonzero(mask)
+
+        # ------------------------------------------------------------------
+        # Optional lensing counterterms of the Map3 rows. The .dataset key
+        # lensing_counterterm_file names the file that
+        # scripts/make_lensing_counterterms.py wrote for these rows:
+        #   cutoff, chi_star = the wavenumber cutoff Lambda [h/Mpc] and the
+        #                largest lens distance [Mpc/h] of the templates
+        #   templates  = the six templates as Map3, one column per unique
+        #                radius triplet of the Map3 rows, in order of first
+        #                appearance [6, nfilter]
+        #   row_mask   = 1 for a Map3 row the templates describe within the
+        #                recorded tolerance, 0 for a row to cut [nmap3]
+        #   fiducial_rows = the templates per Map3 row at unit amplitude,
+        #                at the fiducial point of the file [6, nmap3]
+        #   row_labels, settings = the Map3 row labels and the transform
+        #                settings the templates were pushed through
+        # The templates are valid only for the transform that made them, so
+        # a file made for other rows or other transform settings is refused.
+        # The rows the file cuts leave the chi2 together with the rows of
+        # the dataset mask, before the compression labels are checked: a
+        # compression used with the counterterms must be trained on the
+        # rows that remain. With lensing_counterterm_prior_width > 0 the
+        # six amplitudes are marginalized analytically
+        # (ci.lensing_counterterm_covariance): an amplitude with a
+        # Gaussian prior of width sigma around 1 that multiplies a fixed
+        # row vector t adds sigma^2 t t^T to the covariance, here with t
+        # the fiducial rows of each template.
+        # ------------------------------------------------------------------
+        map_selection = np.flatnonzero("map3" == self.rows.kind)
+        if self.lensing_counterterms:
+            if not ini.string("lensing_counterterm_file", ""):
+                raise ValueError(
+                    f"lensing_counterterms is True but {self.data_file} has no "
+                    "lensing_counterterm_file key. Write the file with "
+                    "scripts/make_lensing_counterterms.py and name it in the "
+                    ".dataset file.",
+                )
+            if self.external_baryon_response or self.external_baryon_suppression:
+                raise ValueError(
+                    "lensing_counterterms is True together with a baryonic "
+                    "feedback option. The counterterms replace the model above "
+                    "the cutoff, and the IR integral reads the gravity-only "
+                    "bispectrum; set external_baryon_response and "
+                    "external_baryon_suppression to False.",
+                )
+            if (0.0 < self.lensing_counterterm_prior_width
+                    and 0 < ini.int("mock_count", 0)):
+                raise ValueError(
+                    "lensing_counterterm_prior_width > 0 adds an analytic term "
+                    "to the covariance, but mock_count > 0 selects the "
+                    "finite-simulation likelihood, which assumes a pure sample "
+                    "covariance. Set lensing_counterterm_prior_width to 0 and "
+                    "sample DES_LCT_1..DES_LCT_6 with explicit priors.",
+                )
+            saved = json.loads(
+                Path(ini.relativeFileName("lensing_counterterm_file")).read_text(),
+            )
+            if not labels_match(
+                first=np.array(saved["row_labels"]),
+                second=self.rows.labels[map_selection],
+            ):
+                raise ValueError(
+                    "The lensing-counterterm file was written for other "
+                    "Map3 rows; rerun scripts/make_lensing_counterterms.py "
+                    "for this dataset.",
+                )
+            # The options that define the bispectrum -> 3PCF -> Map3
+            # transform, as scripts/make_lensing_counterterms.py stores
+            # them. The file must hold exactly these values.
+            transform = {
+                "sas_theta_min_arcmin": self.sas_theta_min_arcmin,
+                "sas_theta_max_arcmin": self.sas_theta_max_arcmin,
+                "sas_ntheta": self.sas_ntheta,
+                "sas_theta_lower_cut_arcmin": self.sas_theta_lower_cut_arcmin,
+                "phi_bins": self.phi_bins,
+                "map_ell_min": self.map_ell_min,
+                "map_ell_max": self.map_ell_max,
+                "minimum_fft_size": self.minimum_fft_size,
+                "map_lmax": self.map_lmax,
+                "map_mmax": self.map_mmax,
+                "transform_options": self.transform_options,
+                "threepcf_accuracy": self.threepcf_accuracy,
+            }
+            if saved["settings"] != transform:
+                raise ValueError(
+                    "The lensing-counterterm file was written with the "
+                    f"transform settings {saved['settings']!r}; this "
+                    f"likelihood has {transform!r}. The templates hold only "
+                    "for the transform that made them; rerun "
+                    "scripts/make_lensing_counterterms.py.",
+                )
+            self.lct_cutoff = float(saved["cutoff"])
+            self.lct_chi_star = float(saved["chi_star"])
+            self.lct_templates = np.array(saved["templates"], dtype=np.float64)
+            row_mask = np.array(saved["row_mask"], dtype=np.int64)
+            fiducial_rows = np.array(saved["fiducial_rows"], dtype=np.float64)
+            if (2 != self.lct_templates.ndim
+                    or 6 != self.lct_templates.shape[0]
+                    or row_mask.shape != map_selection.shape):
+                raise ValueError(
+                    "The lensing-counterterm file holds templates of shape "
+                    f"{self.lct_templates.shape} and a row_mask of shape "
+                    f"{row_mask.shape}; six templates and one 0/1 value for "
+                    f"each of the {map_selection.size} Map3 rows are required. "
+                    "Rerun scripts/make_lensing_counterterms.py.",
+                )
+            keep = np.ones(size, dtype=bool)
+            keep[map_selection[0 == row_mask]] = False
+            indices = indices[keep[indices]]
+            covariance = ci.lensing_counterterm_covariance(
+                covariance=covariance,
+                rows=map_selection,
+                templates=fiducial_rows,
+                prior_width=self.lensing_counterterm_prior_width,
+            )
 
         # Optional fixed compression (the matrix T of the module docstring),
         # trained and saved by likelihood/compression.py. Only the row
@@ -403,6 +546,18 @@ class _cosmolike_prototype_base(DataSetLikelihood):
             nq=self.velocity_shear_nq,
             nmu=self.velocity_shear_nmu,
         )
+        # Cutoff and quadrature sizes of the lensing counterterms; the cutoff
+        # and chi_star come from the counterterm file, so the IR integral
+        # and the templates always share them.
+        if self.lensing_counterterms:
+            ci.init_lensing_counterterms(
+                cutoff=self.lct_cutoff,
+                chi_star=self.lct_chi_star,
+                dlnchi=self.lensing_counterterm_dlnchi,
+                dlnell=self.lensing_counterterm_dlnell,
+                nmu=self.lensing_counterterm_nmu,
+                lmax=self.map_lmax,
+            )
         ci.reset_bary_struct()
         # The native side owns the data, covariance, mask and compression
         # from here on; it validates the matrices and computes the joint
@@ -546,6 +701,19 @@ class _cosmolike_prototype_base(DataSetLikelihood):
             projection_batch_size=self.projection_batch_size,
             accuracy=self.accuracy,
         )
+        # The lensing-counterterm functions push their own bispectrum
+        # multipoles through this plan: they need its multipole grid, its
+        # finite-bin aperture weights and the rows it was built with. The
+        # plan returns copies, so they are read once here.
+        if self.lensing_counterterms:
+            self.map_ell = np.array(self.map_engine.ell)
+            self.map_weights_real = np.array(self.map_engine.weights_real)
+            self.map_weights_imag = np.array(self.map_engine.weights_imag)
+            self.map_bins = np.ascontiguousarray(
+                a=map_rows.bins,
+                dtype=np.int32,
+            )
+            self.map_filters = np.ascontiguousarray(a=map_rows.angles)
 
         # ------------------------------------------------------------------
         # The xi quadrature: fixed multipole nodes and weights that turn the
@@ -990,11 +1158,13 @@ class _cosmolike_prototype_base(DataSetLikelihood):
             DES_A1_1, DES_A1_2, DES_A2_1, DES_A2_2, DES_BTA_1, DES_CT_1
             (intrinsic alignment). A name the run does not sample reads
             as 0 (no shift, no calibration, no alignment).
+            DES_LCT_1..6 (lensing-counterterm amplitudes) read as 1 when
+            absent.
 
         Side effects: sets cosmolike's source and lens samples and nuisance
-        parameters; sets the attributes calibration, sources, ia and model
-        (and, with external feedback, the native nonlinear power) that
-        internal_get_datavector reads at the same point.
+        parameters; sets the attributes calibration, sources, ia, model and
+        lct_amplitudes (and, with external feedback, the native nonlinear
+        power) that internal_get_datavector reads at the same point.
         """
         # ------------------------------------------------------------------
         # Per-bin photo-z shifts and multiplicative shear calibrations from
@@ -1005,6 +1175,35 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         for index in range(self.source_ntomo):
             shifts[index] = params.get(survey + "_DZ_S" + str(index + 1), 0.0)
             self.calibration[index] = params.get(survey + "_M" + str(index + 1), 0.0)
+
+        # The six lensing-counterterm amplitudes DES_LCT_1..DES_LCT_6, in
+        # the template order (p, o) = (0,0), (1,0), (1,1), (2,0), (2,1),
+        # (2,2) of the counterterm file. A name the run does not pass reads
+        # as 1: the small-scale part predicted by the gravity-only
+        # bispectrum that built the templates.
+        self.lct_amplitudes = np.ones(6)
+        for index in range(6):
+            self.lct_amplitudes[index] = params.get(
+                survey + "_LCT_" + str(index + 1),
+                1.0,
+            )
+        # The analytic marginalization holds the amplitudes at the center
+        # of their prior. An amplitude away from 1 means the yaml samples
+        # or moves it while the covariance already carries its prior.
+        # LoggedError stops the run: with stop_at_error false, Cobaya
+        # turns a ValueError raised at a point into a zero likelihood and
+        # keeps sampling.
+        if (self.lensing_counterterms
+                and 0.0 < self.lensing_counterterm_prior_width
+                and not np.all(1.0 == self.lct_amplitudes)):
+            raise LoggedError(
+                self.log,
+                f"The lensing-counterterm amplitudes are {self.lct_amplitudes} "
+                "while lensing_counterterm_prior_width = "
+                f"{self.lensing_counterterm_prior_width} already marginalizes "
+                "them around 1. Keep DES_LCT_1..DES_LCT_6 fixed at 1.0, or set "
+                "lensing_counterterm_prior_width to 0 to sample them.",
+            )
 
         # ------------------------------------------------------------------
         # Reconstruct the source n(z) on the common source_z grid, with the
@@ -1304,6 +1503,55 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         # ------------------------------------------------------------------
         if self.external_baryon_suppression:
             result[self.map_indices] = np.nan
+            return result
+
+        # ------------------------------------------------------------------
+        # The Map3 block with lensing counterterms. The matter bispectrum
+        # with the lensing + NLA kernels is integrated over the triangles
+        # with every side at or below the cutoff (the IR rows). The part
+        # above the cutoff is the sum of the six templates per row,
+        # A^3 (-1)^n e_n(m_a, m_b, m_c) T_k, each times its amplitude; A
+        # and the mean inverse source distances m_a follow the cosmology
+        # and the shifted n(z) of this point, the templates T_k are fixed.
+        # The TATT terms beyond NLA (a2, bta, ct) keep the core's
+        # prediction at every wavenumber: component 2 of the aperture
+        # engine, computed only when one of them is nonzero.
+        # ------------------------------------------------------------------
+        if self.lensing_counterterms:
+            result[self.map_indices] = ci.lensing_counterterm_cut_rows(
+                plan=self.map_engine,
+                weights_real=self.map_weights_real,
+                weights_imag=self.map_weights_imag,
+                ell=self.map_ell,
+                lmax=self.map_lmax,
+                model=self.model,
+                ia=self.ia,
+                bins=self.map_bins,
+                filters=self.map_filters,
+                calibration=self.calibration,
+                part="ir",
+            )
+            result[self.map_indices] += self.lct_amplitudes @ (
+                ci.lensing_counterterm_template_rows(
+                    templates=self.lct_templates,
+                    bins=self.map_bins,
+                    filters=self.map_filters,
+                    z=self.z_interp_2D,
+                    chi=self.chi,
+                    source_z=self.source_z,
+                    sources=self.sources,
+                    omega_m=float(self.omega_m_z[0]),
+                    calibration=self.calibration,
+                )
+            )
+            if (0.0 != self.ia["a2"] or 0.0 != self.ia["bta"]
+                    or 0.0 != self.ia["ct"]):
+                result[self.map_indices] += self.map_engine.aperture_vector(
+                    model=self.model,
+                    ia=self.ia,
+                    calibration=self.calibration,
+                    component=2,
+                )
             return result
         result[self.map_indices] = self.map_engine.aperture_vector(
             model=self.model,

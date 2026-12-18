@@ -52,6 +52,7 @@ OpenMP workers, and one study process at a time. Where a driver takes
 13. [Cobaya provider and state checks](#cobaya_state)
 14. [Nautilus checkpoint helper](#helpers)
 15. [Paper-reproduction targets](#paper_targets)
+16. [Lensing counterterms of the Map3 rows](#lensing_counterterms)
 
 ## Angular orders <a name="angular"></a>
 
@@ -324,3 +325,35 @@ figures and inference results the project aims to reproduce, the
 acceptance condition for each, and the inputs still missing for an exact
 reproduction. It is a specification of open targets, not a study: it
 records no completed reproductions and has no driver or saved record.
+
+## Lensing counterterms of the Map3 rows <a name="lensing_counterterms"></a>
+
+This study measures the optional
+[lensing-counterterm](../../README.md#lensing_counterterms) model of the
+Map3 rows: the accuracy of the six templates for three cutoffs, three
+template distance limits and three orders; the agreement with a
+separately written prototype of the method; the DES Y3 rows of case 3
+with and without the option; and the dependence of the mean inverse
+source distance on the source grid. The equations, tables and limits are in
+[the counterterm page](lensing_counterterms_validation.md); the permanent
+test is [test_lensing_counterterms.py](../test_lensing_counterterms.py).
+
+The driver
+[lensing_counterterms_validation.py](lensing_counterterms_validation.py)
+writes one record per part:
+
+| Part | Saved record |
+|---|---|
+| `scan` | [results/lensing_counterterms_scan.json](results/lensing_counterterms_scan.json) |
+| `handout` | [results/lensing_counterterms_prototype.json](results/lensing_counterterms_prototype.json) |
+| `switch` | [results/lensing_counterterms_switch.json](results/lensing_counterterms_switch.json) |
+| `grid` | [results/lensing_counterterms_grid.json](results/lensing_counterterms_grid.json) |
+
+```bash
+python projects/des_3pcf/tests/studies/lensing_counterterms_validation.py \
+    --part switch \
+    --output projects/des_3pcf/chains/lensing_counterterms_switch.json
+```
+
+The part `handout` reads the prototype's reference files from a folder
+outside the repository, named with `--handout`.
